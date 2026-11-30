@@ -3860,7 +3860,12 @@
                     this.papelera = d.papelera || [];
                     this.asegurarNumeros();
                     if (d.tasas) {
-                        ['usd', 'eur', 'usdt'].forEach(k => { if (d.tasas[k]) Object.assign(this.tasas[k], d.tasas[k], { vivo: false }); });
+                        ['usd', 'eur', 'usdt'].forEach(k => {
+                            if (!d.tasas[k]) return;
+                            const t = this.tasas[k], fresca = t.vivo && t.api > 0, api = t.api, act = t.actualizado;
+                            Object.assign(t, d.tasas[k], { vivo: false });
+                            if (fresca) { t.api = api; t.actualizado = act; t.vivo = true; }  // se conserva la tasa de hoy traída de internet
+                        });
                         if (['usd', 'usdt'].includes(d.tasas.refer)) this.tasas.refer = d.tasas.refer;
                         this.guardarTasas();
                     }
@@ -5833,6 +5838,16 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     this.restaurarTasas();
                     this.cargarTasas();
                     window.addEventListener('online', () => this.cargarTasas());
+                    {
+                        const refrescarTasas = () => {
+                            if (document.visibilityState !== 'visible') return;
+                            const u = this.tasas.ultimaConsulta ? new Date(this.tasas.ultimaConsulta).getTime() : 0;
+                            if (Date.now() - u > 5 * 60000) this.cargarTasas();
+                        };
+                        document.addEventListener('visibilitychange', refrescarTasas);
+                        window.addEventListener('focus', refrescarTasas);
+                        setInterval(refrescarTasas, 60000);
+                    }
                     this.$watch(() => JSON.stringify(this.snapshot()), (v) => { this.guardarTodoDiferido(); this.scheduleCharts(); this.nubeCambio(v); });
                     window.addEventListener('online', () => { if (this._nubeListo) this.nubePush(); else this.nubeIniciar(); });
                     document.addEventListener('visibilitychange', () => {
