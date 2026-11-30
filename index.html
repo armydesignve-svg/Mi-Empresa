@@ -3744,7 +3744,7 @@
                     return d.toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                 },
                 fmtBs(v) { return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
-                fmtTasa(v) { return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 }); },
+                fmtTasa(v) { return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
                 fmtKg(v) { return Number(v || 0).toLocaleString('es-VE', { maximumFractionDigits: 3 }); },
                 usd(v) { return '$' + Number(v || 0).toFixed(2); },
                 bsTexto(usd, tasa) { return Number(tasa) > 0 ? 'Bs. ' + this.fmtBs(Number(usd || 0) * Number(tasa)) : ''; },
@@ -3867,6 +3867,7 @@
                             if (fresca) { t.api = api; t.actualizado = act; t.vivo = true; }  // se conserva la tasa de hoy traída de internet
                         });
                         if (['usd', 'usdt'].includes(d.tasas.refer)) this.tasas.refer = d.tasas.refer;
+                        this.revertirManualVencida();
                         this.guardarTasas();
                     }
                     if (guardar) this.guardarTodo();
@@ -5206,10 +5207,16 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     const v = Number(String(this.tasaInput).replace(',', '.'));
                     if (!(v > 0)) { alert('Ingrese una tasa válida mayor a cero.'); return; }
                     this.tasas[k].manual = v;
+                    this.tasas[k].manualFecha = this.hoy();
                     this.tasas[k].modo = 'manual';
                     this.editTasa = null;
                     this.guardarTasas();
                     this.registrarHistorialHoy();
+                },
+                // Por defecto las tasas son automáticas: una tasa fijada a mano solo vale el día en que se fijó
+                revertirManualVencida() {
+                    const hoy = this.hoy();
+                    ['usd', 'eur', 'usdt'].forEach(k => { const t = this.tasas[k]; if (t && t.modo === 'manual' && t.manualFecha !== hoy) t.modo = 'auto'; });
                 },
                 usarAutomatica(k) {
                     this.tasas[k].modo = 'auto';
@@ -5219,7 +5226,7 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                 },
                 guardarTasas() {
                     try {
-                        const t = this.tasas, pick = x => ({ api: x.api, manual: x.manual, modo: x.modo, actualizado: x.actualizado, lunes: x.lunes, lunesFecha: x.lunesFecha });
+                        const t = this.tasas, pick = x => ({ api: x.api, manual: x.manual, manualFecha: x.manualFecha, modo: x.modo, actualizado: x.actualizado, lunes: x.lunes, lunesFecha: x.lunesFecha });
                         localStorage.setItem('mn_tasas', JSON.stringify({ usd: pick(t.usd), eur: pick(t.eur), usdt: pick(t.usdt), refer: t.refer, ultimaConsulta: t.ultimaConsulta }));
                     } catch (e) { /* almacenamiento no disponible */ }
                 },
@@ -5266,6 +5273,7 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     });
                     this.tasas.ultimaConsulta = new Date().toISOString();
                     this.tasas.estado = ok === claves.length ? 'ok' : ok > 0 ? 'parcial' : 'error';
+                    this.revertirManualVencida();
                     this.guardarTasas();
                     this.registrarHistorialHoy();
                 },
@@ -5836,6 +5844,7 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     this.carteraForm.cxc.fecha = this.hoy();
                     this.carteraForm.cxp.fecha = this.hoy();
                     this.restaurarTasas();
+                    this.revertirManualVencida();
                     this.cargarTasas();
                     window.addEventListener('online', () => this.cargarTasas());
                     {
