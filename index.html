@@ -5676,18 +5676,29 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                         await SB.podar(15);
                     } catch (e) { try { localStorage.setItem('mn_hist_ts', String(Date.now() - 20 * 60 * 1000)); } catch (x) {} }
                 },
+                // ¿Hay algo abierto o escribiéndose? Entonces no se cambian los datos por debajo
+                hayEdicionAbierta() {
+                    if (this.modal.abierto || this.modalDoc.abierto || this.docEdit.abierto || this.datosEmpresaAbierto || this.factura.abierto || this.escaner.abierto || this.mp.abierto || this.gv.abierto || Object.values(this.formAbierto).some(Boolean) || this.invAbierto || this.hc.abierto || this.hp.abierto || this.sf.abierto) return true;
+                    const a = document.activeElement;
+                    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search');
+                },
+                // Revisa si otro equipo guardó cambios y los trae (se llama cada pocos segundos)
                 async nubeRevisar() {
-                    if (!window.SB || !SB.tieneSesion() || !this._nubeListo || this._nubePushing || localStorage.getItem('mn_nube_sucio') === '1') return;
+                    if (!window.SB || !SB.tieneSesion() || !this._nubeListo || this._nubePushing || this._nubeRevisando || localStorage.getItem('mn_nube_sucio') === '1') return;
+                    this._nubeRevisando = true;
                     try {
                         const meta = await SB.leerMeta();
                         if (meta && meta.updated_at !== (localStorage.getItem('mn_nube_sync') || '')) {
+                            if (this.hayEdicionAbierta() || this._nubePushing || localStorage.getItem('mn_nube_sucio') === '1') return; // se reintenta en el próximo ciclo
                             const remoto = await SB.leer();
+                            if (!remoto || !remoto.datos || this.hayEdicionAbierta() || localStorage.getItem('mn_nube_sucio') === '1') return;
                             this.aplicarDatos(remoto.datos);
                             this._nubeJson = JSON.stringify(this.snapshot());
                             try { localStorage.setItem('mn_nube_sync', remoto.updated_at); } catch (e) {}
                             this.nube.estado = 'ok'; this.nube.ultima = new Date(remoto.updated_at);
                         }
                     } catch (e) {}
+                    finally { this._nubeRevisando = false; }
                 },
 
                 // ---------- Factura emitida -> imagen PNG ----------
@@ -5828,6 +5839,8 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                         if (document.visibilityState === 'visible') this.nubeRevisar();
                         else if (this._nubeListo && localStorage.getItem('mn_nube_sucio') === '1') this.nubePush();
                     });
+                    window.addEventListener('focus', () => this.nubeRevisar());
+                    setInterval(() => { if (document.visibilityState === 'visible') this.nubeRevisar(); }, 6000);
                     this.cargarUsuario();
                     this.nubeIniciar();
                     this.$watch('currentTab', () => { window.scrollTo({ top: 0 }); this.scheduleCharts(); });
