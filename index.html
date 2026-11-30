@@ -520,6 +520,11 @@
         @media (max-width: 420px) { .lg-card { padding: 1.9rem 1.35rem 1.5rem; border-radius: 1.75rem; } }
 
         /* ============ REGISTRO AGRUPADO POR FACTURA ============ */
+        .doc-compacta { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .7rem 1rem; cursor: pointer; background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); transition: filter .2s ease; }
+        .doc-compacta:hover { filter: brightness(1.04); }
+        .doc-compacta > .ic { color: var(--accent-text); flex-shrink: 0; }
+        .doc-compacta .doc-chevron { color: var(--muted); }
+        @media print { .doc-compacta { display: none !important; } .doc-detalle { display: block !important; } }
         .doc-card { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--field-bg); overflow: hidden; }
         .doc-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem .75rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); }
         .doc-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; padding: .85rem 1rem; border-top: 1px solid var(--line); background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); }
@@ -1897,9 +1902,27 @@
                     <h3 class="section-title"><svg class="ic " aria-hidden="true"><use href="#ic-bar_chart"/></svg><span>Ventas Registradas</span></h3>
                     <div class="space-y-4">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 no-print"><input type="search" x-model="filtro.venta.q" placeholder="Buscar cliente o producto…" class="field col-span-2 px-4 py-2 text-xs"><input type="date" x-model="filtro.venta.desde" title="Desde" class="field px-3 py-2 text-xs"><input type="date" x-model="filtro.venta.hasta" title="Hasta" class="field px-3 py-2 text-xs"></div>
+                        <div class="seg no-print max-w-full overflow-x-auto" role="group" aria-label="Estado de las facturas">
+                            <button type="button" @click="filtroEstadoVenta = 'todas'" :aria-pressed="filtroEstadoVenta === 'todas'">Todas</button>
+                            <button type="button" @click="filtroEstadoVenta = 'pendientes'" :aria-pressed="filtroEstadoVenta === 'pendientes'">Con saldo</button>
+                            <button type="button" @click="filtroEstadoVenta = 'cerradas'" :aria-pressed="filtroEstadoVenta === 'cerradas'"><span x-text="'Cerradas (' + ventasCerradasN + ')'"></span></button>
+                        </div>
                         <template x-if="ventasDocs.length === 0"><p class="py-5 text-center text-slate-400 italic text-xs">No se han registrado ventas.</p></template>
                         <template x-for="doc in ventasDocs" :key="doc.key">
                             <div class="doc-card">
+                                <button type="button" class="doc-compacta no-print" x-show="!ventaAbierta(doc)" @click="alternarVenta(doc)" :aria-label="'Ver factura de ' + doc.contraparte">
+                                    <svg class="ic" aria-hidden="true"><use href="#ic-check_circle"/></svg>
+                                    <span class="min-w-0 flex-1 text-left">
+                                        <span class="block text-sm font-bold text-slate-900 truncate" x-text="doc.contraparte"></span>
+                                        <span class="block text-[11px] text-slate-500" x-text="'Factura N° ' + String(doc.nro || 0).padStart(6, '0') + ' · ' + fmtFecha(doc.fecha)"></span>
+                                    </span>
+                                    <span class="text-right whitespace-nowrap">
+                                        <span class="block font-display font-extrabold text-sm text-slate-900" x-text="usd(doc.total)"></span>
+                                        <span class="badge badge-ok">Saldada</span>
+                                    </span>
+                                    <svg class="ic doc-chevron" aria-hidden="true"><use href="#ic-expand_more"/></svg>
+                                </button>
+                                <div class="doc-detalle" x-show="ventaAbierta(doc)">
                                 <div class="doc-head">
                                     <div class="min-w-0 space-y-1">
                                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Cliente</p>
@@ -1911,6 +1934,8 @@
                                     <div class="text-right space-y-1">
                                         <span class="chip">Factura N° <b x-text="String(doc.nro || 0).padStart(6, '0')"></b></span>
                                         <p class="text-xs text-slate-500 whitespace-nowrap" x-text="fmtFecha(doc.fecha)"></p>
+                                        <p x-show="ventaCerrada(doc)"><span class="badge badge-ok">Saldada</span></p>
+                                        <button type="button" x-show="ventaCerrada(doc)" @click="alternarVenta(doc)" class="no-print text-blue-600 hover:underline cursor-pointer font-medium text-xs">Contraer</button>
                                     </div>
                                 </div>
                                 <div class="overflow-x-auto">
@@ -1947,6 +1972,7 @@
                                         <button @click="abrirDocEdit('venta', doc.key)" class="text-blue-600 hover:underline cursor-pointer font-medium text-xs">Editar factura</button>
                                         <button @click="eliminarDoc('venta', doc.key)" class="text-rose-600 hover:underline cursor-pointer font-medium text-xs">Eliminar factura completa</button>
                                     </div>
+                                </div>
                                 </div>
                             </div>
                         </template>
@@ -3281,6 +3307,7 @@
                 usuario: { nombre: '', femenino: false },
                 docEdit: { abierto: false, tipo: '', key: '', fecha: '', entidadId: '', items: [], error: '' },
                 filtro: { compra: { q: '', desde: '', hasta: '' }, venta: { q: '', desde: '', hasta: '' } },
+                ventasExpandidas: {}, filtroEstadoVenta: 'todas',
                 papelera: [], papeleraAbierta: false,
                 historial: { abierto: false, lista: [], cargando: false, error: '' },
                 descargaAbierta: false,
@@ -4583,7 +4610,8 @@
                     return { ...t, kg: Math.round(t.kg * 1000) / 1000, total: this.r2(t.total), totalBs: this.r2(t.totalBs), costo: this.r2(t.costo), ganancia: this.r2(t.ganancia) };
                 },
                 get comprasDocs() { return this.agruparDocs(this.comprasList, 'compra').filter(d => this.pasaFiltro(d, 'compra')); },
-                get ventasDocs() { return this.agruparDocs(this.ventasList, 'venta').filter(d => this.pasaFiltro(d, 'venta')); },
+                get ventasDocs() { return this.agruparDocs(this.ventasList, 'venta').filter(d => this.pasaFiltro(d, 'venta') && this.pasaEstadoVenta(d)); },
+                get ventasCerradasN() { return this.agruparDocs(this.ventasList, 'venta').filter(d => this.pasaFiltro(d, 'venta') && this.ventaCerrada(d)).length; },
                 get comprasTotales() { return this.totalesDocs(this.comprasDocs); },
                 get ventasTotales() { return this.totalesDocs(this.ventasDocs); },
                 eliminarDoc(tipo, key) {
@@ -5493,6 +5521,15 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                 // ===================== MEJORAS: cobranza, factura, historial, papelera, Excel =====================
                 sgnBs(v) { return (v >= 0 ? '+' : '−') + 'Bs. ' + this.fmtBs(Math.abs(v)); },
                 nombreTipo(t) { return NOMBRES[t] || t; },
+                // Venta cerrada = factura a crédito abonada por completo (sin saldo pendiente)
+                ventaCerrada(d) { return d.credito && d.saldo <= 0.004; },
+                ventaAbierta(d) { return !this.ventaCerrada(d) || !!this.ventasExpandidas[d.key]; },
+                alternarVenta(d) { this.ventasExpandidas[d.key] = !this.ventasExpandidas[d.key]; },
+                pasaEstadoVenta(d) {
+                    if (this.filtroEstadoVenta === 'pendientes') return !this.ventaCerrada(d);
+                    if (this.filtroEstadoVenta === 'cerradas') return this.ventaCerrada(d);
+                    return true;
+                },
                 pasaFiltro(d, t) {
                     const f = this.filtro[t], norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                     if (f.desde && d.fecha < f.desde) return false;
