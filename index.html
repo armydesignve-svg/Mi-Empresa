@@ -6235,5 +6235,13 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
             };
         })();
     </script>
+    <script>
+        /* ============ INSTALACIÓN (PWA) ============ */
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').then(function (reg) { reg.update(); }).catch(function () {});
+            });
+        }
+    </script>
 </body>
 </html>
