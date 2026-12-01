@@ -833,10 +833,10 @@
             <template x-for="item in menu" :key="item.id">
                 <div>
                     <template x-if="!item.children">
-                        <button @click="irA(item.id)" :class="currentTab === item.id ? 'nav-active' : 'nav-idle'" class="nav-item">
+                        <a :href="'#/' + item.id" @click.prevent="irA(item.id)" :aria-current="currentTab === item.id ? 'page' : null" :class="currentTab === item.id ? 'nav-active' : 'nav-idle'" class="nav-item">
                             <svg class="ic text-xl" aria-hidden="true"><use :href="'#ic-' + item.icon"/></svg>
                             <span x-text="item.name"></span>
-                        </button>
+                        </a>
                     </template>
                     <template x-if="item.children">
                         <div class="space-y-1">
@@ -847,10 +847,10 @@
                             </button>
                             <div x-show="gruposAbiertos[item.id]" x-transition class="nav-sub space-y-1">
                                 <template x-for="sub in item.children" :key="sub.id">
-                                    <button @click="irA(sub.id)" :class="currentTab === sub.id ? 'nav-active' : 'nav-idle'" class="nav-item nav-child">
+                                    <a :href="'#/' + sub.id" @click.prevent="irA(sub.id)" :aria-current="currentTab === sub.id ? 'page' : null" :class="currentTab === sub.id ? 'nav-active' : 'nav-idle'" class="nav-item nav-child">
                                         <svg class="ic text-lg" aria-hidden="true"><use :href="'#ic-' + sub.icon"/></svg>
                                         <span x-text="sub.name"></span>
-                                    </button>
+                                    </a>
                                 </template>
                             </div>
                         </div>
@@ -3242,6 +3242,9 @@
             const LISTAS = { proveedor: 'proveedores', cliente: 'clientes', producto: 'productos', compra: 'compras', venta: 'ventas', gasto: 'gastos', prestamo: 'prestamos', pedido: 'pedidos' };
             const NOMBRES = { proveedor: 'Proveedor', cliente: 'Cliente', producto: 'Producto', compra: 'Compra', venta: 'Venta', gasto: 'Gasto', prestamo: 'Préstamo', pedido: 'Pedido' };
             const CLAVE_DATOS = 'mn_datos_v3';
+            // true = al llegar al inicio del historial, el 1er gesto de retroceso avisa y el 2º (en 2,5 s) sale de la app.
+            // false = el gesto de retroceso nunca cierra la app.
+            const SALIR_CON_DOBLE_ATRAS = true;
 
             return {
                 // ===================== NAVEGACIÓN =====================
@@ -3271,12 +3274,92 @@
                         { id: 'tasas', name: 'Tasas de cambio', icon: 'show_chart' }
                     ] }
                 ],
+                // ----- Enrutador: cada módulo tiene su enlace (#/ventas, #/clientes, ...) y su entrada en el historial -----
+                _atrasT: 0, _avisoT: null,
+                rutaValida(id) { return this.menu.some(m => m.id === id || (m.children || []).some(c => c.id === id)); },
+                tabDeHash() { const m = /^#\/?([\w-]+)/.exec(location.hash); return m && this.rutaValida(m[1]) ? m[1] : null; },
+                // Cambia de módulo y lo registra en el historial (sin recargar la página)
                 irA(id) {
+                    if (!this.rutaValida(id)) return;
+                    const cambio = id !== this.currentTab;
+                    this.aplicarTab(id);
+                    if (cambio) this.routerEmpujar(id);
+                },
+                // Muestra el módulo sin tocar el historial (lo usan irA y el botón atrás)
+                aplicarTab(id) {
                     this.currentTab = id;
                     if (id === 'inventario' && !this.mf.fecha) this.mf.fecha = this.hoy();
                     this.sidebarOpen = false;
                     const padre = this.menu.find(m => (m.children || []).some(c => c.id === id));
                     if (padre) this.gruposAbiertos[padre.id] = true;
+                },
+                routerEmpujar(id) { try { history.pushState({ mn: 'tab', tab: id }, '', '#/' + id); } catch (e) {} },
+                routerIniciar() {
+                    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+                    const st = history.state;
+                    const inicial = this.tabDeHash() || (st && st.mn === 'tab' && this.rutaValida(st.tab) ? st.tab : 'estadisticas');
+                    try {
+                        if (st && st.mn === 'tab') {
+                            history.replaceState({ mn: 'tab', tab: inicial }, '', '#/' + inicial);   // recarga: se conserva el historial
+                        } else {
+                            // Entrada "base" por debajo de la app: así el gesto de retroceso nunca cae directo fuera de la app
+                            history.replaceState({ mn: 'base' }, '', location.pathname + location.search);
+                            history.pushState({ mn: 'tab', tab: inicial }, '', '#/' + inicial);
+                        }
+                    } catch (e) {}
+                    this.aplicarTab(inicial);
+                    window.addEventListener('popstate', (e) => this.routerAtras(e));
+                },
+                routerAtras(e) {
+                    if (window.__saliendo) return;
+                    const st = e.state || {};
+                    // 1) Si hay un modal/menú abierto, el gesto de retroceso lo cierra y la página se queda donde está
+                    if (this.cerrarCapaAbierta()) { this.routerEmpujar(this.currentTab); return; }
+                    // 2) Llegó al inicio del historial: no se sale de la app (o se pide confirmar con un segundo gesto)
+                    if (st.mn === 'base') {
+                        if (SALIR_CON_DOBLE_ATRAS && Date.now() - this._atrasT < 2500) { history.back(); return; }
+                        this._atrasT = Date.now();
+                        this.routerEmpujar(this.currentTab);
+                        if (SALIR_CON_DOBLE_ATRAS) this.avisoSalir();
+                        return;
+                    }
+                    // 3) Retroceso / avance normal entre módulos
+                    const tab = (st.mn === 'tab' && this.rutaValida(st.tab)) ? st.tab : (this.tabDeHash() || 'estadisticas');
+                    this.aplicarTab(tab);
+                },
+                // Cierra la capa superior abierta (una por gesto). Devuelve true si cerró algo.
+                cerrarCapaAbierta() {
+                    if (this.recorte.abierto) { this.cerrarRecorte(); return true; }
+                    if (this.escaner.abierto) { this.cerrarEscaner(); return true; }
+                    if (this.factura.abierto) { this.cerrarFactura(); return true; }
+                    if (this.modalDoc.abierto) { this.cerrarDoc(); return true; }
+                    if (this.modal.abierto) { this.cerrarModal(); return true; }
+                    if (this.docEdit.abierto) { this.docEdit.abierto = false; return true; }
+                    if (this.mp.abierto) { this.cerrarPedido(); return true; }
+                    if (this.gv.abierto) { this.gv.abierto = false; return true; }
+                    if (this.hc.abierto) { this.hc.abierto = false; return true; }
+                    if (this.hp.abierto) { this.hp.abierto = false; return true; }
+                    if (this.sf.abierto) { this.sf.abierto = false; return true; }
+                    if (this.historial.abierto) { this.historial.abierto = false; return true; }
+                    if (this.papeleraAbierta) { this.papeleraAbierta = false; return true; }
+                    if (this.datosEmpresaAbierto) { this.datosEmpresaAbierto = false; return true; }
+                    if (this.invAbierto) { this.invAbierto = false; return true; }
+                    const f = Object.keys(this.formAbierto).find(k => this.formAbierto[k]);
+                    if (f) { this.formAbierto[f] = false; return true; }
+                    if (this.sidebarOpen) { this.sidebarOpen = false; return true; }
+                    return false;
+                },
+                avisoSalir() {
+                    let el = document.getElementById('mn-aviso-salir');
+                    if (!el) {
+                        el = document.createElement('div');
+                        el.id = 'mn-aviso-salir'; el.className = 'no-print'; el.setAttribute('role', 'status');
+                        el.textContent = 'Desliza otra vez para salir';
+                        el.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;padding:.65rem 1.1rem;border-radius:999px;background:var(--surface-2);color:var(--text);border:1px solid var(--line-2);font-size:.8rem;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:opacity .25s;pointer-events:none;opacity:0';
+                        document.body.appendChild(el);
+                    }
+                    void el.offsetWidth; el.style.opacity = '1';
+                    clearTimeout(this._avisoT); this._avisoT = setTimeout(() => { el.style.opacity = '0'; }, 2200);
                 },
                 toggleGrupo(id) { this.gruposAbiertos[id] = !this.gruposAbiertos[id]; },
                 grupoActivo(item) { return (item.children || []).some(c => c.id === this.currentTab); },
@@ -3775,7 +3858,7 @@
                     if (!f.proveedorId || !f.fecha || !items.length) { f.error = 'Selecciona proveedor, fecha y agrega al menos un producto con su precio válido.'; return; }
                     this.listasPrecios.push({ id: this.nuevoId(), proveedorId: Number(f.proveedorId), fecha: f.fecha, tipoPago: f.tipoPago === 'Credito' ? 'Credito' : 'Contado', items });
                     this.preciosForm = { proveedorId: '', fecha: this.hoy(), tipoPago: 'Contado', items: [{ productoId: '', precio: '', nota: '' }], error: '' };
-                    this.currentTab = 'precios';
+                    this.irA('precios');
                 },
                 eliminarListaPrecios(id) {
                     if (!confirm('¿Eliminar esta lista de precios?')) return;
@@ -5867,6 +5950,7 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     setInterval(() => { if (document.visibilityState === 'visible') this.nubeRevisar(); }, 6000);
                     this.cargarUsuario();
                     this.nubeIniciar();
+                    this.routerIniciar();
                     this.$watch('currentTab', () => { window.scrollTo({ top: 0 }); this.scheduleCharts(); });
                     this.$watch('tasasVista', () => this.scheduleCharts());
                     this.$watch('periodo', v => {
@@ -6255,6 +6339,7 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                 window.__saliendo = true;
                 try { ['mn_datos_v3', 'mn_nube_sync', 'mn_nube_sucio', 'mn_nube_user', 'mn_local_previo'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
                 SB.salir();
+                try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
                 location.reload();
             };
         })();
