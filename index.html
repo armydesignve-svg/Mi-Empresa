@@ -415,6 +415,31 @@
         .fx-sheet.termica .fx-totales { width: 100%; }
         .fx-sheet.termica .fx-firmas { display: none; }
         .fx-sheet.termica .fx-col-extra { display: none; }
+
+        /* ===== Factura en pantallas pequeñas (solo en pantalla: la impresión y el PDF no cambian) ===== */
+        @media screen and (max-width: 640px) {
+            .factura-overlay { padding: max(.5rem, env(safe-area-inset-top)) .5rem calc(.5rem + env(safe-area-inset-bottom)); }
+            /* Barra de acciones: una sola fila deslizable, siempre a la vista, con el botón de cerrar al inicio */
+            .fx-bar { position: sticky; top: 0; z-index: 5; flex-wrap: nowrap; overflow-x: auto; gap: .5rem; padding: .4rem; margin: 0 auto .6rem; border-radius: 999px; background: rgba(20, 20, 20, .92); backdrop-filter: blur(8px); scrollbar-width: none; }
+            .fx-bar::-webkit-scrollbar { display: none; }
+            .fx-bar > button { flex: none; white-space: nowrap; }
+            .fx-bar > .btn-circle { order: -1; margin-left: 0 !important; position: sticky; left: 0; }
+            .fx-sheet.termica { max-width: 100%; }
+            .fx-sheet.carta { padding: 18px 14px; font-size: 13px; overflow-wrap: anywhere; }
+            .fx-sheet.carta .fx-top { flex-direction: column; gap: 10px; }
+            .fx-sheet.carta .fx-doc { text-align: left; border-top: 1px dashed #bbb; padding-top: 8px; }
+            .fx-sheet.carta .fx-grid { grid-template-columns: 1fr; gap: 8px; }
+            /* Tabla de productos: cada producto pasa a ser una tarjeta (nombre arriba, datos en 2 columnas) */
+            .fx-sheet.carta .fx-table, .fx-sheet.carta .fx-table tbody { display: block; }
+            .fx-sheet.carta .fx-table thead { display: none; }
+            .fx-sheet.carta .fx-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; border: 1px solid #ccc; border-radius: 6px; padding: 9px 10px; margin-bottom: 8px; }
+            .fx-sheet.carta .fx-table td { border: 0; padding: 0; text-align: left; white-space: normal; min-width: 0; }
+            .fx-sheet.carta .fx-table td:first-child { grid-column: 1 / -1; font-weight: 700; font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid #e3e3e3; }
+            .fx-sheet.carta .fx-table td[data-l]::before { content: attr(data-l); display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #666; }
+            .fx-sheet.carta .fx-totales { width: 100%; }
+            .fx-sheet.carta .fx-totales span { white-space: nowrap; }
+            .fx-sheet.carta .fx-firmas { gap: 18px; margin-top: 38px; }
+        }
         @page carta { size: letter; margin: 12mm; }
         @page termica { size: 80mm auto; margin: 3mm; }
         @media print {
@@ -2421,10 +2446,10 @@
                         <template x-for="(it, i) in factura.d.items" :key="i">
                             <tr>
                                 <td x-text="it.producto"></td>
-                                <td class="num" x-text="fmtKg(it.cantidadKg)"></td>
-                                <td class="num"><span x-text="usd(it.precioKg)"></span><span class="fx-sub fx-col-extra" x-show="it.precioKgBs > 0" x-text="'Bs. ' + fmtBs(it.precioKgBs)"></span></td>
-                                <td class="num" x-text="usd(it.total)"></td>
-                                <td class="num" x-text="it.totalBs > 0 ? 'Bs. ' + fmtBs(it.totalBs) : '—'"></td>
+                                <td class="num" data-l="Cantidad (kg)" x-text="fmtKg(it.cantidadKg)"></td>
+                                <td class="num" data-l="Precio $/kg"><span x-text="usd(it.precioKg)"></span><span class="fx-sub fx-col-extra" x-show="it.precioKgBs > 0" x-text="'Bs. ' + fmtBs(it.precioKgBs)"></span></td>
+                                <td class="num" data-l="Subtotal $" x-text="usd(it.total)"></td>
+                                <td class="num" data-l="Subtotal Bs." x-text="it.totalBs > 0 ? 'Bs. ' + fmtBs(it.totalBs) : '—'"></td>
                             </tr>
                         </template>
                     </tbody>
