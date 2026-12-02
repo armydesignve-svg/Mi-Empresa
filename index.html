@@ -27,6 +27,18 @@
             }
         })();
     </script>
+    <script>
+        /* Pantalla de carga inicial: visible desde el primer pintado; se oculta al estar lista la sesión/datos o a los 3 s como máximo */
+        (function () {
+            var h = document.documentElement, t0 = Date.now(), hecho = false;
+            h.setAttribute('data-splash', '1');
+            window.__splashFin = function () {
+                if (hecho) return; hecho = true;
+                setTimeout(function () { h.removeAttribute('data-splash'); }, Math.max(0, 350 - (Date.now() - t0)));
+            };
+            setTimeout(window.__splashFin, 3000);
+        })();
+    </script>
     <!-- Tipografías -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -313,6 +325,22 @@
         .rate-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.1rem; display: flex; flex-direction: column; gap: .55rem; }
         .rate-value { font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; line-height: 1.1; letter-spacing: -0.03em; color: var(--text); }
         .spin { animation: spin 1s linear infinite; }
+        /* ===== Pantalla de carga inicial ===== */
+        #splash { --sp-bg: var(--bg); --sp-grid: rgba(163, 230, 53, 0.05); --sp-glow: rgba(163, 230, 53, 0.16); --sp-base: rgba(163, 230, 53, 0.2); --sp-arc: #a3e635;
+            position: fixed; inset: 0; z-index: 9999; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            background: radial-gradient(60% 45% at 50% 0%, var(--sp-glow), transparent 72%),
+                        linear-gradient(var(--sp-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+                        linear-gradient(90deg, var(--sp-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+                        var(--sp-bg);
+            transition: opacity .35s ease, visibility 0s linear .35s; }
+        html[data-theme="light"] #splash { --sp-bg: #f5f9f0; --sp-grid: #e8f2dc; --sp-glow: rgba(140, 224, 43, 0.22); --sp-base: rgba(22, 66, 18, 0.18); --sp-arc: #164212; }
+        html:not([data-splash]) #splash { opacity: 0; visibility: hidden; pointer-events: none; }
+        #splash .sp-logo { width: 76px; height: 76px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #164212;
+            background: linear-gradient(145deg, #8ce02b, #76d11e); box-shadow: 0 10px 30px rgba(127, 214, 34, 0.28); }
+        #splash .sp-logo svg { width: 38px; height: 38px; fill: currentColor; }
+        #splash .sp-spin { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--sp-base); border-top-color: var(--sp-arc); animation: spin .8s linear infinite; }
+        @media print { #splash { display: none !important; } }
         @keyframes spin { to { transform: rotate(360deg); } }
         input[type="date"].field { min-height: 2.6rem; }
 
@@ -600,6 +628,10 @@
     </style>
 </head>
 <body class="min-h-screen flex" x-data="appData()">
+    <div id="splash" role="status" aria-live="polite" aria-label="Cargando">
+        <div class="sp-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-store"/></svg></div>
+        <div class="sp-spin" aria-hidden="true"></div>
+    </div>
     <div id="top-progress" aria-hidden="true"></div>
 
     <!-- SPRITE DE ICONOS (Material Design) Y LOGO -->
@@ -5973,6 +6005,9 @@ html, body { margin: 0; padding: 0; background: #fff; height: auto; }
                     this.bootListo = this.hayDatosLocales();
                     this.$watch('bootListo', (v) => { if (v) document.documentElement.removeAttribute('data-boot'); });
                     if (this.bootListo) this.$nextTick(() => document.documentElement.removeAttribute('data-boot'));
+                    // Pantalla de carga inicial: se oculta cuando ya se sabe si hay sesión y hay datos que mostrar
+                    if (document.documentElement.getAttribute('data-auth') !== 'in' || this.bootListo) this.$nextTick(() => window.__splashFin && window.__splashFin());
+                    else this.$watch('bootListo', (v) => { if (v && window.__splashFin) window.__splashFin(); });
                     // Barra fina de progreso arriba mientras se actualizan los datos o las tasas
                     this.$watch(() => this.nube.estado === 'sync' || this.tasas.estado === 'cargando', (v) => document.documentElement.toggleAttribute('data-busy', !!v));
                     Object.keys(LISTAS).forEach(t => this.resetForm(t));
