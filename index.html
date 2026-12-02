@@ -412,6 +412,17 @@
         .fx-sheet.termica .fx-grid { grid-template-columns: 1fr; gap: 6px; }
         .fx-sheet.termica .fx-empresa-nombre { font-size: 14px; }
         .fx-sheet.termica .fx-table th, .fx-sheet.termica .fx-table td { padding: 4px 3px; font-size: 10px; }
+        /* Térmica 80 mm: la tabla se ajusta al ancho del ticket (columnas fijas y letra más pequeña), también al imprimir */
+        .fx-sheet.termica .fx-table { table-layout: fixed; width: 100%; }
+        .fx-sheet.termica .fx-table th, .fx-sheet.termica .fx-table td { padding: 3px 2px; font-size: 9px; line-height: 1.25; overflow-wrap: anywhere; }
+        .fx-sheet.termica .fx-table th { font-size: 7.5px; letter-spacing: 0; text-transform: uppercase; vertical-align: bottom; }
+        .fx-sheet.termica .fx-table th:nth-child(1) { width: 25%; }
+        .fx-sheet.termica .fx-table th:nth-child(2) { width: 14%; }
+        .fx-sheet.termica .fx-table th:nth-child(3) { width: 16%; }
+        .fx-sheet.termica .fx-table th:nth-child(4) { width: 17%; }
+        .fx-sheet.termica .fx-table th:nth-child(5) { width: 28%; }
+        .fx-sheet.termica .fx-table .num { white-space: nowrap; letter-spacing: -.1px; }
+        .fx-sheet.termica .fx-table th.num { white-space: normal; }
         .fx-sheet.termica .fx-totales { width: 100%; }
         .fx-sheet.termica .fx-firmas { display: none; }
         .fx-sheet.termica .fx-col-extra { display: none; }
